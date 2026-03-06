@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Shadow Match</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;800&display=swap');
+
+  :root {
+    --bg: #fef9f0;
+    --card: #ffffff;
+    --accent: #ff6b35;
+    --accent2: #4ecdc4;
+    --accent3: #ffe66d;
+    --dark: #2d2d2d;
+    --shadow-color: #1a1a2e;
+    --correct: #06d6a0;
+    --wrong: #ef233c;
+    --heart: #ff006e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transition: opacity .35s, transform .35s;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; transform: scale(.96); }
+
+  /* ── TITLE SCREEN ── */
+  #titleScreen {
+    background: linear-gradient(160deg, #fff8ee 0%, #ffe8d6 100%);
+    padding: 24px 20px;
+    gap: 0;
+  }
+  .title-logo {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(2.6rem, 11vw, 3.8rem);
+    color: var(--accent);
+    text-shadow: 4px 4px 0 #ffd6c2, 0 0 40px rgba(255,107,53,.25);
+    letter-spacing: 1px;
+    line-height: 1;
+    text-align: center;
+    animation: titlePop .6s cubic-bezier(.34,1.56,.64,1) both;
+  }
+  .title-sub {
+    font-size: .95rem;
+    color: #999;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-top: 4px;
+    margin-bottom: 28px;
+    animation: fadeUp .5s .15s both;
+  }
+  .choose-label {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.3rem;
+    color: var(--dark);
+    margin-bottom: 16px;
+    animation: fadeUp .5s .25s both;
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    width: 100%;
+    max-width: 360px;
+    animation: fadeUp .5s .35s both;
+  }
+  .hero-card {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 10px 6px 8px;
+    display: flex; flex-direction: column; align-items: center;
+    cursor: pointer;
+    border: 3px solid transparent;
+    box-shadow: 0 4px 16px rgba(0,0,0,.08);
+    transition: transform .18s, border-color .18s, box-shadow .18s;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero-card::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,.6), transparent);
+    pointer-events: none;
+  }
+  .hero-card:active { transform: scale(.94); }
+  .hero-card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(255,107,53,.25), 0 6px 20px rgba(255,107,53,.3);
+  }
+  .hero-card img {
+    width: 70px; height: 70px;
+    object-fit: cover;
+    border-radius: 50%;
+    background: #f0f0f0;
+    display: block;
+  }
+  .hero-card .hero-name {
+    font-size: .75rem;
+    font-weight: 800;
+    color: var(--dark);
+    margin-top: 6px;
+    text-align: center;
+  }
+  .hero-card .checkmark {
+    position: absolute; top: 6px; right: 6px;
+    width: 20px; height: 20px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: none;
+    align-items: center; justify-content: center;
+    font-size: .7rem; color: #fff; font-weight: 900;
+  }
+  .hero-card.selected .checkmark { display: flex; }
+
+  /* last card centered if odd */
+  .hero-card:last-child:nth-child(3n+1) {
+    grid-column: 2;
+  }
+
+  .btn-start {
+    margin-top: 22px;
+    background: var(--accent);
+    color: #fff;
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.3rem;
+    letter-spacing: 1px;
+    border: none;
+    padding: 14px 48px;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #c94d1a, 0 8px 24px rgba(255,107,53,.4);
+    transition: transform .12s, box-shadow .12s;
+    animation: fadeUp .5s .45s both;
+  }
+  .btn-start:active { transform: translateY(4px); box-shadow: 0 2px 0 #c94d1a; }
+  .btn-start:disabled { opacity: .45; pointer-events: none; }
+
+  /* ── GAME SCREEN ── */
+  #gameScreen {
+    background: var(--bg);
+    padding: 0;
+    justify-content: flex-start;
+  }
+
+  .hud {
+    width: 100%;
+    background: var(--dark);
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .hud-item {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 1px;
+  }
+  .hud-label {
+    font-size: .6rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,.5);
+  }
+  .hud-value {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.2rem;
+    color: #fff;
+    line-height: 1;
+  }
+  .lives-row { display: flex; gap: 3px; }
+  .heart { font-size: 1.1rem; filter: drop-shadow(0 0 4px var(--heart)); }
+  .heart.dead { filter: none; opacity: .2; }
+
+  .timer-bar-wrap {
+    width: 100%;
+    height: 6px;
+    background: rgba(0,0,0,.12);
+    flex-shrink: 0;
+  }
+  .timer-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    transition: width .1s linear;
+    border-radius: 0 4px 4px 0;
+  }
+  .timer-bar.urgent { background: linear-gradient(90deg, #ff6b6b, var(--wrong)); }
+
+  .target-zone {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 20px 10px;
+    gap: 8px;
+    width: 100%;
+  }
+  .round-badge {
+    font-size: .7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #aaa;
+  }
+  .target-frame {
+    position: relative;
+    width: min(200px, 52vw);
+    height: min(200px, 52vw);
+    border-radius: 24px;
+    overflow: hidden;
+    background: #f0ebe2;
+    box-shadow: 0 8px 32px rgba(0,0,0,.12), inset 0 0 0 2px rgba(255,255,255,.8);
+  }
+  .target-frame img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .target-label {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1rem;
+    color: var(--dark);
+    opacity: .7;
+  }
+
+  .divider {
+    width: 100%;
+    display: flex; align-items: center; gap: 10px;
+    padding: 0 20px;
+    flex-shrink: 0;
+  }
+  .divider-line { flex: 1; height: 1px; background: rgba(0,0,0,.1); }
+  .divider-text {
+    font-size: .7rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #bbb;
+    white-space: nowrap;
+  }
+
+  .shadows-zone {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 16px 16px;
+    overflow: hidden;
+  }
+  .shadows-grid {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    max-width: 420px;
+  }
+  .shadows-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .shadows-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .shadows-grid.cols-4 { grid-template-columns: repeat(2, 1fr); }
+
+  .shadow-card {
+    aspect-ratio: 1;
+    background: #ede8df;
+    border-radius: 18px;
+    overflow: hidden;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    border: 3px solid transparent;
+    box-shadow: 0 4px 14px rgba(0,0,0,.08);
+    transition: transform .14s, border-color .14s, box-shadow .14s;
+    position: relative;
+    animation: cardIn .35s cubic-bezier(.34,1.56,.64,1) both;
+  }
+  .shadow-card:nth-child(1) { animation-delay: 0s; }
+  .shadow-card:nth-child(2) { animation-delay: .06s; }
+  .shadow-card:nth-child(3) { animation-delay: .12s; }
+  .shadow-card:nth-child(4) { animation-delay: .18s; }
+
+  .shadow-card:active { transform: scale(.93); }
+  .shadow-card img {
+    width: 80%; height: 80%;
+    object-fit: cover;
+    filter: brightness(0) contrast(1);
+    display: block;
+    pointer-events: none;
+  }
+  .shadow-card.rotating img { animation: rotateShadow 3s linear infinite; }
+  .shadow-card.scaled img { animation: scalePulse 2s ease-in-out infinite; }
+
+  .shadow-card.correct {
+    border-color: var(--correct);
+    background: rgba(6,214,160,.12);
+    box-shadow: 0 0 0 4px rgba(6,214,160,.3), 0 6px 20px rgba(6,214,160,.4);
+    animation: correctPop .4s cubic-bezier(.34,1.56,.64,1) both !important;
+  }
+  .shadow-card.wrong {
+    border-color: var(--wrong);
+    background: rgba(239,35,60,.1);
+    animation: wrongShake .4s both !important;
+  }
+
+  /* ── OVERLAY ── */
+  .overlay-msg {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(0,0,0,.55);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+    gap: 12px;
+    animation: fadeIn .25s both;
+  }
+  .overlay-msg.hidden { display: none; }
+  .overlay-emoji { font-size: 5rem; animation: bounceIn .5s both; }
+  .overlay-text {
+    font-family: 'Fredoka One', cursive;
+    font-size: 2rem;
+    color: #fff;
+    text-shadow: 0 3px 12px rgba(0,0,0,.4);
+  }
+
+  /* ── GAME OVER ── */
+  #gameOverScreen {
+    background: linear-gradient(160deg, #1a1a2e 0%, #16213e 100%);
+    gap: 0;
+    padding: 32px 24px;
+  }
+  .go-emoji { font-size: 4rem; animation: bounceIn .5s both; margin-bottom: 8px; }
+  .go-title {
+    font-family: 'Fredoka One', cursive;
+    font-size: 2.2rem;
+    color: #fff;
+    text-shadow: 0 0 30px rgba(255,107,53,.6);
+    margin-bottom: 4px;
+  }
+  .go-subtitle { font-size: .85rem; color: rgba(255,255,255,.5); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 28px; }
+  .go-stats {
+    width: 100%; max-width: 300px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 20px;
+    padding: 20px 24px;
+    display: flex; flex-direction: column; gap: 14px;
+    margin-bottom: 28px;
+    animation: fadeUp .5s .2s both;
+  }
+  .stat-row {
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .stat-label { font-size: .8rem; color: rgba(255,255,255,.5); letter-spacing: 1px; text-transform: uppercase; }
+  .stat-val { font-family: 'Fredoka One', cursive; font-size: 1.5rem; color: #fff; }
+  .stat-val.best { color: var(--accent3); }
+  .stat-row.record-row .stat-val::after { content: ' 🏆'; font-size: 1rem; }
+  .btn-restart {
+    background: var(--accent);
+    color: #fff;
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.2rem;
+    border: none;
+    padding: 14px 48px;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #c94d1a, 0 10px 30px rgba(255,107,53,.5);
+    transition: transform .12s, box-shadow .12s;
+    animation: fadeUp .5s .3s both;
+  }
+  .btn-restart:active { transform: translateY(4px); box-shadow: 0 2px 0 #c94d1a; }
+  .btn-change {
+    background: transparent;
+    color: rgba(255,255,255,.5);
+    font-family: 'Nunito', sans-serif;
+    font-size: .85rem;
+    font-weight: 700;
+    border: 1px solid rgba(255,255,255,.15);
+    padding: 8px 24px;
+    border-radius: 50px;
+    cursor: pointer;
+    margin-top: 10px;
+    transition: color .2s, border-color .2s;
+    animation: fadeUp .5s .4s both;
+  }
+  .btn-change:active { color: #fff; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes titlePop { from { opacity:0; transform:scale(.7) translateY(10px); } to { opacity:1; transform:none; } }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
+  @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+  @keyframes bounceIn { 0% { transform:scale(0); } 60% { transform:scale(1.2); } 100% { transform:scale(1); } }
+  @keyframes cardIn { from { opacity:0; transform:scale(.7) translateY(20px); } to { opacity:1; transform:none; } }
+  @keyframes correctPop { 0% { transform:scale(1); } 50% { transform:scale(1.1); } 100% { transform:scale(1); } }
+  @keyframes wrongShake { 0%,100% { transform:translateX(0); } 20%,60% { transform:translateX(-8px); } 40%,80% { transform:translateX(8px); } }
+  @keyframes rotateShadow { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+  @keyframes scalePulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.15); } }
+  @keyframes timerFlash { 0%,100% { opacity:1; } 50% { opacity:.4; } }
+</style>
+</head>
+<body>
+
+<!-- ══ TITLE / CHARACTER SELECT ══ -->
+<div class="screen" id="titleScreen">
+  <div class="title-logo">Shadow Match</div>
+  <div class="title-sub">Choose your hero</div>
+  <div class="choose-label">👇 Оберіть персонажа</div>
+  <div class="hero-grid" id="heroGrid"></div>
+  <button class="btn-start" id="btnStart" disabled onclick="startGame()">Грати!</button>
+</div>
+
+<!-- ══ GAME ══ -->
+<div class="screen hidden" id="gameScreen">
+  <div class="hud">
+    <div class="hud-item">
+      <div class="hud-label">Очки</div>
+      <div class="hud-value" id="scoreVal">0</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">Рекорд</div>
+      <div class="hud-value" id="bestVal">0</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">Раунд</div>
+      <div class="hud-value" id="roundVal">1</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">Життя</div>
+      <div class="lives-row" id="livesRow"></div>
+    </div>
+  </div>
+  <div class="timer-bar-wrap"><div class="timer-bar" id="timerBar"></div></div>
+
+  <div class="target-zone">
+    <div class="round-badge" id="roundBadge">Раунд 1</div>
+    <div class="target-frame">
+      <img id="targetImg" src="" alt="Знайди тінь">
+    </div>
+    <div class="target-label">Знайди правильну тінь</div>
+  </div>
+
+  <div class="divider"><div class="divider-line"></div><div class="divider-text">Тіні</div><div class="divider-line"></div></div>
+
+  <div class="shadows-zone">
+    <div class="shadows-grid cols-2" id="shadowsGrid"></div>
+  </div>
+</div>
+
+<!-- ══ GAME OVER ══ -->
+<div class="screen hidden" id="gameOverScreen">
+  <div class="go-emoji">😵</div>
+  <div class="go-title">Гра закінчена!</div>
+  <div class="go-subtitle">Спробуй ще раз</div>
+  <div class="go-stats">
+    <div class="stat-row">
+      <div class="stat-label">Твій рахунок</div>
+      <div class="stat-val" id="goScore">0</div>
+    </div>
+    <div class="stat-row record-row">
+      <div class="stat-label">Рекорд</div>
+      <div class="stat-val best" id="goBest">0</div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-label">Раундів</div>
+      <div class="stat-val" id="goRounds">0</div>
+    </div>
+  </div>
+  <button class="btn-restart" onclick="restartGame()">Ще раз!</button>
+  <button class="btn-change" onclick="goToTitle()">Змінити героя</button>
+</div>
+
+<!-- Feedback overlay -->
+<div class="overlay-msg hidden" id="overlayMsg">
+  <div class="overlay-emoji" id="overlayEmoji">✅</div>
+  <div class="overlay-text" id="overlayText">Правильно!</div>
+</div>
+
+<script>
+// ── CONFIG ──
+const HEROES = [
+  { name: 'Tito',    file: 'Tito.png' },
+  { name: 'Smartik', file: 'Smartik.png' },
+  { name: 'Junior',  file: 'Junior.png' },
+  { name: 'Fil',     file: 'Fil.png' },
+  { name: 'Milka',   file: 'Milka.png' },
+];
+
+const DIFFICULTY = [
+  { round: 1,  shadows: 2, time: 8,  rotate: false, scale: false },
+  { round: 4,  shadows: 3, time: 7,  rotate: false, scale: false },
+  { round: 7,  shadows: 3, time: 6,  rotate: true,  scale: false },
+  { round: 10, shadows: 4, time: 5,  rotate: true,  scale: false },
+  { round: 13, shadows: 4, time: 4,  rotate: true,  scale: true  },
+  { round: 16, shadows: 4, time: 3,  rotate: true,  scale: true  },
+];
+
+// ── STATE ──
+let selectedHero = null;
+let score = 0, lives = 3, round = 1, bestScore = 0;
+let correctIndex = -1;
+let timerInterval = null, timerLeft = 0, timerMax = 0;
+let locked = false;
+
+// ── INIT ──
+(function init() {
+  bestScore = parseInt(localStorage.getItem('shadowmatch_best') || '0');
+  buildHeroGrid();
+})();
+
+function buildHeroGrid() {
+  const grid = document.getElementById('heroGrid');
+  grid.innerHTML = '';
+  HEROES.forEach((h, i) => {
+    const card = document.createElement('div');
+    card.className = 'hero-card';
+    card.innerHTML = `
+      <div class="checkmark">✓</div>
+      <img src="${h.file}" alt="${h.name}" onerror="this.style.background='#e0d5c8';this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2270%22 height=%2270%22 viewBox=%220 0 70 70%22><rect width=%2270%22 height=%2270%22 fill=%22%23e0d5c8%22/><text x=%2235%22 y=%2242%22 font-size=%2228%22 text-anchor=%22middle%22 fill=%22%23888%22>${h.name[0]}</text></svg>'">
+      <div class="hero-name">${h.name}</div>
+    `;
+    card.onclick = () => selectHero(i, card);
+    grid.appendChild(card);
+  });
+}
+
+function selectHero(idx, card) {
+  selectedHero = idx;
+  document.querySelectorAll('.hero-card').forEach(c => c.classList.remove('selected'));
+  card.classList.add('selected');
+  document.getElementById('btnStart').disabled = false;
+}
+
+function getDifficulty(r) {
+  let cfg = DIFFICULTY[0];
+  for (const d of DIFFICULTY) { if (r >= d.round) cfg = d; }
+  return cfg;
+}
+
+// ── GAME ──
+function startGame() {
+  score = 0; lives = 3; round = 1;
+  showScreen('gameScreen');
+  updateHUD();
+  nextRound();
+}
+
+function restartGame() {
+  score = 0; lives = 3; round = 1;
+  showScreen('gameScreen');
+  updateHUD();
+  nextRound();
+}
+
+function goToTitle() {
+  clearTimer();
+  showScreen('titleScreen');
+}
+
+function showScreen(id) {
+  clearTimer();
+  ['titleScreen','gameScreen','gameOverScreen'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+}
+
+function nextRound() {
+  locked = false;
+  document.getElementById('overlayMsg').classList.add('hidden');
+
+  const cfg = getDifficulty(round);
+  const numShadows = cfg.shadows;
+
+  // Pick correct hero
+  const heroFile = HEROES[selectedHero].file;
+
+  // Pick decoys (different heroes)
+  const pool = HEROES.map((h,i) => i).filter(i => i !== selectedHero);
+  shuffle(pool);
+  const decoys = pool.slice(0, numShadows - 1);
+
+  // Build shadow list: insert correct one at random position
+  correctIndex = Math.floor(Math.random() * numShadows);
+  const shadowList = [];
+  let decoyIdx = 0;
+  for (let i = 0; i < numShadows; i++) {
+    if (i === correctIndex) {
+      shadowList.push(heroFile);
+    } else {
+      shadowList.push(HEROES[decoys[decoyIdx++] % HEROES.length].file);
+    }
+  }
+
+  // Update target
+  document.getElementById('targetImg').src = heroFile;
+  document.getElementById('roundBadge').textContent = `Раунд ${round}`;
+  document.getElementById('roundVal').textContent = round;
+
+  // Build grid
+  const grid = document.getElementById('shadowsGrid');
+  grid.className = 'shadows-grid cols-' + (numShadows <= 3 ? numShadows : 2);
+  grid.innerHTML = '';
+
+  shadowList.forEach((file, i) => {
+    const card = document.createElement('div');
+    card.className = 'shadow-card';
+    if (cfg.rotate && i % 2 === 1) card.classList.add('rotating');
+    if (cfg.scale && i % 2 === 0) card.classList.add('scaled');
+
+    const img = document.createElement('img');
+    img.src = file;
+    img.alt = 'shadow';
+    img.onerror = function() {
+      this.src = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22%23555%22/><circle cx=%2250%22 cy=%2238%22 r=%2222%22 fill=%22%23333%22/><ellipse cx=%2250%22 cy=%2282%22 rx=%2228%22 ry=%2218%22 fill=%22%23333%22/></svg>';
+    };
+
+    card.appendChild(img);
+    card.onclick = () => handlePick(i, card);
+    grid.appendChild(card);
+  });
+
+  // Timer
+  timerMax = cfg.time;
+  startTimer(timerMax);
+}
+
+function handlePick(i, card) {
+  if (locked) return;
+  locked = true;
+  clearTimer();
+
+  if (i === correctIndex) {
+    card.classList.add('correct');
+    score++;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('shadowmatch_best', bestScore);
+    }
+    updateHUD();
+    showOverlay('✅', 'Правильно!', '#06d6a0');
+    setTimeout(() => { round++; nextRound(); }, 900);
+  } else {
+    card.classList.add('wrong');
+    // Also highlight correct
+    const cards = document.querySelectorAll('.shadow-card');
+    cards[correctIndex].classList.add('correct');
+    loseLife();
+    showOverlay('❌', 'Неправильно!', '#ef233c');
+    if (lives <= 0) {
+      setTimeout(gameOver, 1100);
+    } else {
+      setTimeout(() => { round++; nextRound(); }, 1100);
+    }
+  }
+}
+
+function loseLife() {
+  lives = Math.max(0, lives - 1);
+  updateHUD();
+}
+
+function timeUp() {
+  if (locked) return;
+  locked = true;
+  // Reveal correct
+  const cards = document.querySelectorAll('.shadow-card');
+  if (cards[correctIndex]) cards[correctIndex].classList.add('correct');
+  loseLife();
+  showOverlay('⏰', 'Час вийшов!', '#ff9f1c');
+  if (lives <= 0) {
+    setTimeout(gameOver, 1100);
+  } else {
+    setTimeout(() => { round++; nextRound(); }, 1100);
+  }
+}
+
+function gameOver() {
+  clearTimer();
+  document.getElementById('overlayMsg').classList.add('hidden');
+  document.getElementById('goScore').textContent = score;
+  document.getElementById('goBest').textContent = bestScore;
+  document.getElementById('goRounds').textContent = round;
+  showScreen('gameOverScreen');
+}
+
+// ── HUD ──
+function updateHUD() {
+  document.getElementById('scoreVal').textContent = score;
+  document.getElementById('bestVal').textContent = bestScore;
+  const row = document.getElementById('livesRow');
+  row.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const h = document.createElement('span');
+    h.className = 'heart' + (i >= lives ? ' dead' : '');
+    h.textContent = '❤️';
+    row.appendChild(h);
+  }
+}
+
+// ── TIMER ──
+function startTimer(seconds) {
+  timerLeft = seconds;
+  timerMax = seconds;
+  renderTimerBar();
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    timerLeft -= 0.1;
+    if (timerLeft <= 0) {
+      timerLeft = 0;
+      renderTimerBar();
+      clearInterval(timerInterval);
+      timeUp();
+    } else {
+      renderTimerBar();
+    }
+  }, 100);
+}
+
+function renderTimerBar() {
+  const bar = document.getElementById('timerBar');
+  const pct = Math.max(0, (timerLeft / timerMax) * 100);
+  bar.style.width = pct + '%';
+  bar.classList.toggle('urgent', pct < 33);
+}
+
+function clearTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+// ── OVERLAY ──
+function showOverlay(emoji, text, color) {
+  const el = document.getElementById('overlayMsg');
+  document.getElementById('overlayEmoji').textContent = emoji;
+  document.getElementById('overlayText').textContent = text;
+  document.getElementById('overlayText').style.color = color;
+  el.classList.remove('hidden');
+}
+
+// ── UTILS ──
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+</script>
+</body>
+</html>
